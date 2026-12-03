@@ -1,5 +1,15 @@
 # Security Policy & Threat Model
 
+## Known FIPS 204 sampling limitation
+
+On draw-limit exhaustion, `Poly_Uniform` and `Poly_Uniform_Eta` can
+return a partially filled polynomial. `Poly_Challenge` substitutes the
+current index when its rejection loop expires. These paths violate the
+intermediate-result destruction requirement of FIPS 204 Appendix C.
+Successful known-answer tests cover ordinary operation. Integrations
+that require Appendix C conformance should treat this as an open defect.
+[FIPS 204, Appendix C](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf#page=62)
+
 ## Reporting Vulnerabilities
 
 Report security issues privately via GitHub Security Advisories or email
@@ -59,8 +69,7 @@ The 8-layer forward NTT, the InvNTT-with-Mont-finalisation,
 Power2Round, Decompose (both γ₂ variants, FIPS 204 Algorithm 36
 direct form), MakeHint, UseHint, the rejection-sampling
 `Poly_Challenge`/`Poly_Uniform_Eta`/etc., and the bounded
-rejection-loop in Sign (`Max_Sign_Retries = 1000`, per-attempt
-rejection probability ~2-4 %, failure probability < 2^-8000) are
+rejection-loop in Sign (`Max_Sign_Retries = 1000`) are
 all verified.
 
 ### What's verified empirically

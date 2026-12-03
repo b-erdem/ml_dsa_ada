@@ -35,7 +35,7 @@ serialization but not the full sign/verify pipeline. See
 
 - **Formally verified at SPARK level 2** — every module (Reduce,
   Rounding, Poly, NTT, PolyVec, Symmetric, Sampling, Packing, Wipe,
-  Sign) proves cleanly (z3 + cvc5 + Alt-Ergo). 1898 VCs discharged,
+  Sign) proves cleanly (z3 + cvc5 + Alt-Ergo). 1898 VCs discharged in the default ML-DSA-65 build,
   0 unproved, including the machine-proved `Decompose` reconstruction
   congruence `a1 * (2*Gamma2) + a0 = a (mod Q)` alongside
   `Power2Round`'s exact identity.
@@ -80,7 +80,7 @@ serialization but not the full sign/verify pipeline. See
 | Type safety (overflow, range, bounds, init) | ✅ Proved (1898 VCs, SPARK level 2) |
 | Functional correctness contracts | ✅ Reduce32 ≡ A mod Q; CAddQ; Power2Round; ACVP byte-exact |
 | Termination — every public subprogram | ✅ Proved via `Always_Terminates` |
-| Termination — Sign rejection loop | ✅ Bounded (`Max_Sign_Retries = 1000`) — failure prob. < 2^-8000 |
+| Termination — Sign rejection loop | ✅ Bounded (`Max_Sign_Retries = 1000`) |
 | FIPS 204 ACVP cross-validation | ✅ 55 vectors × 3 parameter sets (KeyGen + SigGen + SigVer) |
 | Constant-time execution (static audit) | ✅ Sign-mask arithmetic; see [CT_AUDIT.md](CT_AUDIT.md) |
 | Constant-time execution (disassembly) | ✅ `scripts/ct_disasm_check.sh` PASS on x86-64 |
@@ -90,22 +90,24 @@ serialization but not the full sign/verify pipeline. See
 | Secret zeroisation | ✅ `ML_DSA.Wipe` called in KeyGen/Sign |
 | FIPS 140-3 validated | ❌ Not validated |
 
+The archived level-2 reports cover [ML-DSA-44](proof/ml-dsa-44.out)
+(1896 checks), [ML-DSA-65](proof/gnatprove.out) (1898) and
+[ML-DSA-87](proof/ml-dsa-87.out) (1897), including SHA3 1.0.1.
+The rare sampling-limit conformance issue is described in [SECURITY.md](SECURITY.md).
+
 ## Installation
 
 ```toml
 # In your alire.toml
 [[depends-on]]
-ml_dsa_ada = "*"
-
-[[pins]]
-ml_dsa_ada = { path = "../ml_dsa_ada" }
+ml_dsa = "~1.0.0"
 ```
 
 Selecting a parameter set at build time:
 
 ```toml
-[configuration]
-ml_dsa_ada.parameter_set = "ML_DSA_65"   # or ML_DSA_44, ML_DSA_87
+[configuration.values]
+ml_dsa.parameter_set = "ML_DSA_65"   # or ML_DSA_44, ML_DSA_87
 ```
 
 ## Usage

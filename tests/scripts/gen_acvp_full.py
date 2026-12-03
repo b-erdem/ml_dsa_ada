@@ -8,24 +8,21 @@ Usage:
     python3 gen_acvp_full.py [44|65|87] [out.adb]
 
 The active set is auto-detected from
-config/ml_dsa_ada_config.ads if no argument is given.
+config/ml_dsa_config.ads if no argument is given.
 
-Source JSON (cached under /tmp on first run, fetched if missing):
-    https://raw.githubusercontent.com/usnistgov/ACVP-Server/master/
-        gen-val/json-files/ML-DSA-keyGen-FIPS204/...
-        gen-val/json-files/ML-DSA-sigGen-FIPS204/...
-        gen-val/json-files/ML-DSA-sigVer-FIPS204/...
+Source: NIST ACVP-Server FIPS 204 prompt and expectedResults files.
+The commit in ACVP_BASE fixes the corpus for all three parameter sets.
 """
 
 import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
+from urllib.request import urlopen
 
 ACVP_BASE = ("https://raw.githubusercontent.com/usnistgov/ACVP-Server/"
-             "master/gen-val/json-files")
+             "c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files")
 ACVP_FILES = {
     'keygen_prompt':   'ML-DSA-keyGen-FIPS204/prompt.json',
     'keygen_expected': 'ML-DSA-keyGen-FIPS204/expectedResults.json',
@@ -36,24 +33,22 @@ ACVP_FILES = {
 }
 
 
-def fetch_json(label, path):
-    target = f'/tmp/ml_dsa_{label}.json'
-    if not os.path.exists(target):
-        url = f'{ACVP_BASE}/{path}'
-        print(f"Fetching {url} -> {target}")
-        subprocess.check_call(['curl', '-sL', '-o', target, url])
-    return json.load(open(target))
+def fetch_json(path):
+    url = f'{ACVP_BASE}/{path}'
+    print(f"Fetching {url}")
+    with urlopen(url, timeout=60) as response:
+        return json.load(response)
 
 
 def detect_active_set(config_path):
     if not os.path.exists(config_path):
-        return 'ML-DSA-65'
+        sys.exit(f"Missing {config_path}. Build the library or specify 44, 65 or 87.")
     with open(config_path) as f:
         text = f.read()
-    m = re.search(r'parameter_set : constant parameter_set_Kind := (ML_DSA_\d+)',
+    m = re.search(r'parameter_set : constant parameter_set_Kind := (ML_DSA_(?:44|65|87))\b',
                   text)
     if not m:
-        return 'ML-DSA-65'
+        sys.exit(f"Cannot read the active ML-DSA parameter set from {config_path}")
     return m.group(1).replace('ML_DSA_', 'ML-DSA-')
 
 
@@ -166,12 +161,12 @@ def gen_sigver_block(tcId, pk_hex, msg_hex, ctx_hex, sig_hex, expected_pass):
 
 
 def gen_for_set(target_set):
-    kg_p = fetch_json('keygen_prompt',   ACVP_FILES['keygen_prompt'])
-    kg_e = fetch_json('keygen_expected', ACVP_FILES['keygen_expected'])
-    sg_p = fetch_json('siggen_prompt',   ACVP_FILES['siggen_prompt'])
-    sg_e = fetch_json('siggen_expected', ACVP_FILES['siggen_expected'])
-    sv_p = fetch_json('sigver_prompt',   ACVP_FILES['sigver_prompt'])
-    sv_e = fetch_json('sigver_expected', ACVP_FILES['sigver_expected'])
+    kg_p = fetch_json(ACVP_FILES['keygen_prompt'])
+    kg_e = fetch_json(ACVP_FILES['keygen_expected'])
+    sg_p = fetch_json(ACVP_FILES['siggen_prompt'])
+    sg_e = fetch_json(ACVP_FILES['siggen_expected'])
+    sv_p = fetch_json(ACVP_FILES['sigver_prompt'])
+    sv_e = fetch_json(ACVP_FILES['sigver_expected'])
 
     kg_seeds = {}
     for tg in kg_p['testGroups']:
@@ -216,6 +211,9 @@ def gen_for_set(target_set):
             sv_tests.append((t['tcId'], pk, t['message'],
                              t.get('context', ''), t['signature'],
                              sv_exp[t['tcId']]))
+
+    if not kg_outputs or not sg_tests or not sv_tests:
+        sys.exit(f"Incomplete ACVP corpus for {target_set}")
 
     out = []
     out.append("with Ada.Text_IO;")
@@ -303,7 +301,7 @@ def gen_for_set(target_set):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     config = os.path.normpath(os.path.join(here, '..', '..', 'config',
-                                            'ml_dsa_ada_config.ads'))
+                                            'ml_dsa_config.ads'))
     out_path = os.path.normpath(os.path.join(here, '..', 'src',
                                               'test_acvp_full.adb'))
 
@@ -311,7 +309,7 @@ def main():
         arg = sys.argv[1]
         if arg in ('44', '65', '87'):
             target = f'ML-DSA-{arg}'
-        elif arg.startswith('ML-DSA-') or arg.startswith('ML_DSA_'):
+        elif arg.replace('_', '-') in ('ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87'):
             target = arg.replace('_', '-')
         else:
             sys.exit(f"unknown set: {arg}")

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Run signing cleanup on retry exhaustion and discard rejected candidate outputs.
+- Use the published SHA3 1.0.1 patch series. Corrected the consumer
+  manifest example and the parameter-set selection in the ACVP tests.
+
 ## [0.1.0-pre] — 2026-05-06
 
 ### Added

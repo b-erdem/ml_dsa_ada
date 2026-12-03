@@ -2,24 +2,24 @@
 Summary of SPARK analysis
 =========================
 
--------------------------------------------------------------------------------------------------------------
-SPARK Analysis results        Total         Flow                               Provers   Justified   Unproved
--------------------------------------------------------------------------------------------------------------
-Data Dependencies                 .            .                                     .           .          .
-Flow Dependencies                 .            .                                     .           .          .
-Initialization                  142          142                                     .           .          .
-Non-Aliasing                      .            .                                     .           .          .
-Run-time Checks                 891            .              891 (Trivial 2%, Z3 98%)           .          .
-Assertions                      525            .    525 (CVC5 0%, Trivial 0%, Z3 100%)           .          .
-Functional Contracts            241            .             241 (Trivial 0%, Z3 100%)           .          .
-LSP Verification                  .            .                                     .           .          .
-Termination                      99           89                               10 (Z3)           .          .
-Concurrency                       .            .                                     .           .          .
--------------------------------------------------------------------------------------------------------------
-Total                          1898    231 (12%)                            1667 (88%)           .          .
+------------------------------------------------------------------------------------------------------------------------
+SPARK Analysis results        Total         Flow                                          Provers   Justified   Unproved
+------------------------------------------------------------------------------------------------------------------------
+Data Dependencies                 .            .                                                .           .          .
+Flow Dependencies                 .            .                                                .           .          .
+Initialization                  142          142                                                .           .          .
+Non-Aliasing                      .            .                                                .           .          .
+Run-time Checks                 893            .    893 (CVC5 1%, Trivial 2%, Z3 97%, altergo 0%)           .          .
+Assertions                      521            .                521 (CVC5 1%, Trivial 0%, Z3 99%)           .          .
+Functional Contracts            242            .    242 (CVC5 0%, Trivial 0%, Z3 99%, altergo 0%)           .          .
+LSP Verification                  .            .                                                .           .          .
+Termination                     100           90                                          10 (Z3)           .          .
+Concurrency                       .            .                                                .           .          .
+------------------------------------------------------------------------------------------------------------------------
+Total                          1898    232 (12%)                                       1666 (88%)           .          .
 
 
-max steps used for successful proof: 12256
+max steps used for successful proof: 9014
 
 ============================
 Most difficult proved checks
@@ -116,14 +116,14 @@ in unit ml_dsa-sampling, 8 subprograms and packages out of 8 analyzed
   ML_DSA.Sampling.RejUniform at ml_dsa-sampling.ads:18 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (39 checks)
 in unit ml_dsa-sign, 12 subprograms and packages out of 12 analyzed
   ML_DSA.Sign at ml_dsa-sign.ads:2 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (0 checks)
-  ML_DSA.Sign.Expand_Mask at ml_dsa-sign.adb:90 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (4 checks)
-  ML_DSA.Sign.Expand_Matrix at ml_dsa-sign.adb:22 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (10 checks)
-  ML_DSA.Sign.Expand_S1 at ml_dsa-sign.adb:54 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (4 checks)
-  ML_DSA.Sign.Expand_S2 at ml_dsa-sign.adb:72 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (4 checks)
+  ML_DSA.Sign.Expand_Mask at ml_dsa-sign.adb:89 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (4 checks)
+  ML_DSA.Sign.Expand_Matrix at ml_dsa-sign.adb:21 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (10 checks)
+  ML_DSA.Sign.Expand_S1 at ml_dsa-sign.adb:53 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (4 checks)
+  ML_DSA.Sign.Expand_S2 at ml_dsa-sign.adb:71 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (4 checks)
   ML_DSA.Sign.KeyGen at ml_dsa-sign.ads:10 flow analyzed (0 errors, 0 checks, 12 warnings and 0 pragma Assume statements) and proved (13 checks)
-  ML_DSA.Sign.Pack_W1 at ml_dsa-sign.adb:164 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (16 checks)
-  ML_DSA.Sign.PolyVecK_Pointwise_Poly_Montgomery at ml_dsa-sign.adb:137 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (5 checks)
-  ML_DSA.Sign.PolyVecL_Pointwise_Poly_Montgomery at ml_dsa-sign.adb:111 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (5 checks)
+  ML_DSA.Sign.Pack_W1 at ml_dsa-sign.adb:163 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (16 checks)
+  ML_DSA.Sign.PolyVecK_Pointwise_Poly_Montgomery at ml_dsa-sign.adb:136 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (5 checks)
+  ML_DSA.Sign.PolyVecL_Pointwise_Poly_Montgomery at ml_dsa-sign.adb:110 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (5 checks)
   ML_DSA.Sign.Sign at ml_dsa-sign.ads:24 flow analyzed (0 errors, 0 checks, 21 warnings and 0 pragma Assume statements) and proved (48 checks)
   ML_DSA.Sign.Sign_With_Self_Verify at ml_dsa-sign.ads:50 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (3 checks)
   ML_DSA.Sign.Verify at ml_dsa-sign.ads:71 flow analyzed (0 errors, 0 checks, 16 warnings and 0 pragma Assume statements) and proved (25 checks)
@@ -147,24 +147,25 @@ in unit ml_dsa-wipe, 6 subprograms and packages out of 6 analyzed
   ML_DSA.Wipe.Wipe_Poly_Vector_K at ml_dsa-wipe.ads:31 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (4 checks)
   ML_DSA.Wipe.Wipe_Poly_Vector_L at ml_dsa-wipe.ads:37 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (4 checks)
   ML_DSA.Wipe.Wipe_Polynomial at ml_dsa-wipe.ads:26 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (4 checks)
-in unit ml_dsa_ada_config, 0 subprograms and packages out of 0 analyzed
-in unit sha3, 11 subprograms and packages out of 11 analyzed
+in unit ml_dsa_config, 0 subprograms and packages out of 0 analyzed
+in unit sha3, 12 subprograms and packages out of 12 analyzed
   SHA3 at sha3.ads:3 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (0 checks)
   SHA3.Absorb at sha3.ads:71 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (31 checks)
-  SHA3.Extract_From_State at sha3.adb:43 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (14 checks)
+  SHA3.Clear_Lanes at sha3.ads:97 flow analyzed (0 errors, 0 checks, 1 warnings and 0 pragma Assume statements) and proved (3 checks)
+  SHA3.Extract_From_State at sha3.adb:49 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (14 checks)
   SHA3.Init at sha3.ads:63 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (1 checks)
-  SHA3.SHA3_256 at sha3.ads:39 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (3 checks)
-  SHA3.SHA3_512 at sha3.ads:44 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (3 checks)
-  SHA3.SHAKE128 at sha3.ads:49 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (3 checks)
-  SHA3.SHAKE256 at sha3.ads:56 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (3 checks)
+  SHA3.SHA3_256 at sha3.ads:39 flow analyzed (0 errors, 0 checks, 3 warnings and 0 pragma Assume statements) and proved (2 checks)
+  SHA3.SHA3_512 at sha3.ads:44 flow analyzed (0 errors, 0 checks, 3 warnings and 0 pragma Assume statements) and proved (2 checks)
+  SHA3.SHAKE128 at sha3.ads:49 flow analyzed (0 errors, 0 checks, 3 warnings and 0 pragma Assume statements) and proved (2 checks)
+  SHA3.SHAKE256 at sha3.ads:56 flow analyzed (0 errors, 0 checks, 3 warnings and 0 pragma Assume statements) and proved (2 checks)
   SHA3.Squeeze at sha3.ads:84 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (39 checks)
-  SHA3.XOR_Byte_Into_State at sha3.adb:7 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (6 checks)
-  SHA3.XOR_Into_State at sha3.adb:19 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (14 checks)
+  SHA3.XOR_Byte_Into_State at sha3.adb:13 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (6 checks)
+  SHA3.XOR_Into_State at sha3.adb:25 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (14 checks)
 in unit sha3-keccak, 3 subprograms and packages out of 3 analyzed
   SHA3.Keccak at sha3-keccak.ads:1 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (0 checks)
-  SHA3.Keccak.Permute at sha3-keccak.ads:6 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (9 checks)
+  SHA3.Keccak.Permute at sha3-keccak.ads:6 flow analyzed (0 errors, 0 checks, 8 warnings and 0 pragma Assume statements) and proved (9 checks)
   SHA3.Keccak.Rotate_Left_64 at sha3-keccak.adb:7 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (1 checks)
 in unit sha3-wipe, 3 subprograms and packages out of 3 analyzed
-  SHA3.Wipe at sha3-wipe.ads:14 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (0 checks)
-  SHA3.Wipe.Wipe_Byte_Array at sha3-wipe.ads:26 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (6 checks)
-  SHA3.Wipe.Wipe_Sponge_State at sha3-wipe.ads:19 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (4 checks)
+  SHA3.Wipe at sha3-wipe.ads:12 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (0 checks)
+  SHA3.Wipe.Wipe_Byte_Array at sha3-wipe.ads:25 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (6 checks)
+  SHA3.Wipe.Wipe_Sponge_State at sha3-wipe.ads:17 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (4 checks)

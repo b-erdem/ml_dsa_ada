@@ -1,4 +1,5 @@
 with SHA3;
+with SHA3.Wipe;
 with ML_DSA.NTT;
 with ML_DSA.Packing;
 with ML_DSA.PolyVec;
@@ -10,9 +11,7 @@ with ML_DSA.Wipe;
 package body ML_DSA.Sign is
    pragma SPARK_Mode (On);
 
-   --  Maximum signing attempts before giving up. Per-attempt rejection
-   --  probability is empirically ~2-4%; failing all 1000 attempts has
-   --  probability < 2^{-8000}.
+   --  FIPS 204 Appendix C permits a bound of at least 814 attempts.
    Max_Sign_Retries : constant := 1000;
 
    ----------------------------------------------------------------------
@@ -415,21 +414,21 @@ package body ML_DSA.Sign is
          null;
       end loop;
 
-      if not Accepted then
-         --  Highly unlikely: rejection probability per attempt ~2-4%,
-         --  failing 1000 attempts has prob < 2^{-8000}.
-         return;
+      if Accepted then
+         Packing.Pack_Sig (Sig, C_Tilde, Z, H, Hint_Cnt);
+         Ok := True;
       end if;
-
-      --  6. Pack the signature.
-      Packing.Pack_Sig (Sig, C_Tilde, Z, H, Hint_Cnt);
-      Ok := True;
 
       --  Zeroise locals derived from the secret key (s1, s2, t0,
       --  key) and from the per-signature randomness (rho_pp, mu, y).
-      --  C_Tilde, Z, H are public (they live in Sig). PK is public.
       pragma Warnings (Off, """*"" is set by ""*"" but not used after the call");
       pragma Warnings (Off, "statement has no effect");
+      SHA3.Wipe.Wipe_Sponge_State (State);
+      Wipe.Wipe_Byte_Array (C_Tilde);
+      Wipe.Wipe_Byte_Array (W1_Buf);
+      Wipe.Wipe_Poly_Vector_L (Z);
+      Wipe.Wipe_Poly_Vector_K (W1);
+      Wipe.Wipe_Poly_Vector_K (H);
       Wipe.Wipe_Byte_Array (Key);
       Wipe.Wipe_Byte_Array (Mu);
       Wipe.Wipe_Byte_Array (Rho_PP);
