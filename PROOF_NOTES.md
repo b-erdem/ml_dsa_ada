@@ -1,7 +1,7 @@
 # SPARK Proof Notes — ml_dsa_ada
 
 This document records the proof techniques applied to `ml_dsa_ada` and
-the open work to bring the entire codebase to a `0 unproved` state.
+the checks discharged for the three parameter sets.
 
 The companion document for ML-KEM is
 [ml_kem_ada/PROOF_NOTES.md](../ml_kem_ada/PROOF_NOTES.md), which
@@ -9,40 +9,25 @@ established many of the patterns reused here.
 
 ## Current state
 
-**100 % proved across all three parameter sets**, SPARK level 1, z3:
+The level-2 proof covers the status-returning and raising APIs. The
+samplers and checked key generator specify zero outputs on exhaustion.
+Both signing procedures specify an all-zero signature on failure. The
+raising overloads preserve existing call sites and specify a single
+exception for sampling exhaustion. Verification uses its existing
+Boolean result. These contracts apply with the preconditions of each
+public routine. [Reports for all three parameter sets](proof)
 
-| Parameter set | Total VCs | Unproved | `pragma Assume` |
-|---|---|---|---|
-| ML-DSA-44 | 1880 | 0 | 0 |
-| ML-DSA-65 (default) | 1882 | 0 | 0 |
-| ML-DSA-87 | 1881 | 0 | 0 |
+The tests build separate libraries with small private draw limits and use
+the production SHAKE, samplers and signing code. They compare full
+polynomials on the final allowed draw with the normal-budget result,
+then reduce the budget by one and check the failure outputs. Other
+profiles exercise key generation, signing and verification independently.
 
-```
-SPARK Analysis results        Total         Flow                      Provers   Justified   Unproved
-Total                          1882    231 (12%)                   1651 (88%)           .          .
-```
-
-| Module | Checks | Unproved |
-|---|---|---|
-| `ML_DSA.Reduce` | ~25 | 0 |
-| `ML_DSA.Rounding` | ~120 | 0 |
-| `ML_DSA.Poly` | ~140 | 0 |
-| `ML_DSA.NTT` (forward + InvNTT + Pointwise + Butterfly) | ~250 | 0 |
-| `ML_DSA.PolyVec` | ~280 | 0 |
-| `ML_DSA.Symmetric` | ~30 | 0 |
-| `ML_DSA.Sampling` | ~80 | 0 |
-| `ML_DSA.Packing` | ~620 | 0 |
-| `ML_DSA.Wipe` | ~25 | 0 |
-| `ML_DSA.Sign` | ~315 | 0 |
-
-Reproduce:
+From the configured test crate, reproduce the proof with
 
 ```bash
-cd ml_dsa_ada
-alr exec -- gnatprove -P ml_dsa_ada.gpr --level=1 --prover=z3 --timeout=20
+alr -n exec -- gnatprove -P ../ml_dsa_ada.gpr --level=2 --prover=z3,cvc5,altergo --timeout=60 --checks-as-errors=on
 ```
-
-Takes about 3-5 minutes on Apple Silicon (Rosetta x86_64).
 
 ## Techniques applied
 

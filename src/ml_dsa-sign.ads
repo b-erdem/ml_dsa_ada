@@ -11,10 +11,24 @@ package ML_DSA.Sign is
      (PK   : out Byte_Array;
       SK   : out Byte_Array;
       Seed : Byte_Array_32)
-     with Pre  => PK'First = 0
+     with Exceptional_Cases => (Sampling_Error => True),
+          Pre  => PK'First = 0
                   and then SK'First = 0
                   and then PK'Length = ML_DSA.PK_Bytes
                   and then SK'Length = ML_DSA.SK_Bytes;
+
+   --  On sampling exhaustion, return cleared keys and Ok = False.
+   procedure KeyGen
+     (PK   : out Byte_Array;
+      SK   : out Byte_Array;
+      Seed : Byte_Array_32;
+      Ok   : out Boolean)
+     with Pre  => PK'First = 0
+                  and then SK'First = 0
+                  and then PK'Length = ML_DSA.PK_Bytes
+                  and then SK'Length = ML_DSA.SK_Bytes,
+          Post => (if not Ok then
+                     (for all B of PK => B = 0) and (for all B of SK => B = 0));
 
    --  Sign a message. The "context" byte string ctx (max 255 bytes)
    --  is part of FIPS 204 §5.2; pass an empty slice for default ctx.
@@ -36,7 +50,8 @@ package ML_DSA.Sign is
                   and then M'Last < Natural'Last
                   and then Ctx'First >= 0
                   and then Ctx'Last < Natural'Last
-                  and then Ctx'Length <= 255;
+                  and then Ctx'Length <= 255,
+          Post => (if not Ok then (for all B of Sig => B = 0));
 
    --  Sign with self-verify: produce a signature and then immediately
    --  re-verify it against the corresponding public key. If
@@ -65,7 +80,8 @@ package ML_DSA.Sign is
                   and then M'Last < Natural'Last
                   and then Ctx'First >= 0
                   and then Ctx'Last < Natural'Last
-                  and then Ctx'Length <= 255;
+                  and then Ctx'Length <= 255,
+          Post => (if not Ok then (for all B of Sig => B = 0));
 
    --  Verify a signature.
    function Verify

@@ -1,0 +1,10 @@
+with "bounded";
+project Boundary is
+   for Source_Dirs use ("driver");
+   for Main use ("check_boundary.adb");
+   for Object_Dir use "obj/" & Bounded.Mode & "/driver";
+   for Exec_Dir use "bin/" & Bounded.Mode;
+   package Compiler is
+      for Switches ("Ada") use ("-gnat2022", "-gnata", "-O2", "-gnateDMode=" & Bounded.Mode);
+   end Compiler;
+end Boundary;

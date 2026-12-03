@@ -41,6 +41,10 @@ package ML_DSA is
    subtype U32 is Interfaces.Unsigned_32;
    subtype U64 is Interfaces.Unsigned_64;
 
+   --  Bounded sampling could not finish. Operations with a Boolean
+   --  status report False. Procedures without a status raise this exception.
+   Sampling_Error : exception;
+
    --  ML-DSA prime modulus: q = 2^23 - 2^13 + 1 = 8 380 417.
    --  Coefficients fit in I32 with plenty of headroom.
    Q : constant := 8_380_417;

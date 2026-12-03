@@ -46,6 +46,14 @@ jobs:
           ./obj/test_ml_dsa
           ./obj/test_kat_ml_dsa
 
+      - name: Check bounded sampling and output cleanup
+        working-directory: tests
+        run: |
+          for mode in normal last short matrix eta challenge sign; do
+            alr -n exec -- gprbuild -p -P boundary/boundary.gpr -XBOUNDARY="$mode"
+            boundary/bin/"$mode"/check_boundary "$mode" "$RUNNER_TEMP/ml-dsa-fixture"
+          done
+
       - name: Run NIST ACVP cross-validation (55 vectors)
         working-directory: tests
         run: ./obj/test_acvp_full
@@ -79,7 +87,7 @@ jobs:
       - name: Run gnatprove
         run: |
           alr -n build
-          alr -n exec -- gnatprove -P ml_dsa_ada.gpr --level=2 --prover=z3,cvc5 --timeout=60 --report=fail --checks-as-errors=on
+          alr -n exec -- gnatprove -P ml_dsa_ada.gpr --level=2 --prover=z3,cvc5,altergo --timeout=60 --report=fail --checks-as-errors=on
 
   ct-disasm:
     name: Constant-time disassembly check (x86-64)
