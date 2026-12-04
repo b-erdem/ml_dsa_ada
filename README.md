@@ -1,19 +1,15 @@
 # ml_dsa_ada
 
-[![CI](https://github.com/b-erdem/ml_dsa_ada/actions/workflows/ci.yml/badge.svg)](https://github.com/b-erdem/ml_dsa_ada/actions/workflows/ci.yml) [![License: GPL-3.0-only / commercial](https://img.shields.io/badge/license-GPL--3.0--only%20%7C%20commercial-blue.svg)](COMMERCIAL-LICENSE.md) [![SPARK: 1898/1898 proved](https://img.shields.io/badge/SPARK%20proof-1898%2F1898%20VCs%2C%200%20assume-brightgreen.svg)](SECURITY.md)
+[![CI](https://github.com/b-erdem/ml_dsa_ada/actions/workflows/ci.yml/badge.svg)](https://github.com/b-erdem/ml_dsa_ada/actions/workflows/ci.yml) [![License: GPL-3.0-only / commercial](https://img.shields.io/badge/license-GPL--3.0--only%20%7C%20commercial-blue.svg)](COMMERCIAL-LICENSE.md) [![SPARK: 1909/1909 proved](https://img.shields.io/badge/SPARK%20proof-1909%2F1909%20VCs%2C%200%20assume-brightgreen.svg)](SECURITY.md)
 
 An ML-DSA ([FIPS 204](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf))
 implementation for Ada 2022, formally verified with
 [SPARK](https://www.adacore.com/about-spark).
 
-The post-quantum digital signature scheme — KeyGen, Sign (bounded
-rejection loop), and Verify — is **100% SPARK-proved at level 1
-across all three parameter sets** (ML-DSA-44/65/87): ~1881
-verification conditions per build, 0 unproved, 0 `pragma Assume`. The
-8-layer Cooley-Tukey NTT (forward and inverse), Montgomery reduction,
-Power2Round / Decompose / MakeHint / UseHint rounding, rejection
-sampling, bit packing, and the rejection-sampling sign loop are all
-verified end-to-end.
+GNATprove discharged the level-2 checks for key generation, signing and
+verification in all three parameter sets. The proof covers the stated Ada
+contracts for arithmetic, array bounds, initialization and failure outputs.
+The NIST vectors exercise interoperability. [Proof reports](proof)
 
 To our knowledge this is the first SPARK implementation of FIPS 204
 and the first ML-DSA implementation in any language with this proof
@@ -35,7 +31,7 @@ serialization but not the full sign/verify pipeline. See
 
 - **Formally verified at SPARK level 2** — every module (Reduce,
   Rounding, Poly, NTT, PolyVec, Symmetric, Sampling, Packing, Wipe,
-  Sign) proves cleanly (z3 + cvc5 + Alt-Ergo). 1898 VCs discharged,
+  Sign) proves cleanly (z3 + cvc5 + Alt-Ergo). 1909 VCs discharged in the default ML-DSA-65 build,
   0 unproved, including the machine-proved `Decompose` reconstruction
   congruence `a1 * (2*Gamma2) + a0 = a (mod Q)` alongside
   `Power2Round`'s exact identity.
@@ -77,10 +73,10 @@ serialization but not the full sign/verify pipeline. See
 
 | Property | Status |
 |---|---|
-| Type safety (overflow, range, bounds, init) | ✅ Proved (1898 VCs, SPARK level 2) |
+| Type safety (overflow, range, bounds, init) | ✅ Proved (1909 VCs, SPARK level 2) |
 | Functional correctness contracts | ✅ Reduce32 ≡ A mod Q; CAddQ; Power2Round; ACVP byte-exact |
 | Termination — every public subprogram | ✅ Proved via `Always_Terminates` |
-| Termination — Sign rejection loop | ✅ Bounded (`Max_Sign_Retries = 1000`) — failure prob. < 2^-8000 |
+| Termination — Sign rejection loop | ✅ Bounded (`Limits.Sign_Attempts = 1000`) |
 | FIPS 204 ACVP cross-validation | ✅ 55 vectors × 3 parameter sets (KeyGen + SigGen + SigVer) |
 | Constant-time execution (static audit) | ✅ Sign-mask arithmetic; see [CT_AUDIT.md](CT_AUDIT.md) |
 | Constant-time execution (disassembly) | ✅ `scripts/ct_disasm_check.sh` PASS on x86-64 |
@@ -90,22 +86,27 @@ serialization but not the full sign/verify pipeline. See
 | Secret zeroisation | ✅ `ML_DSA.Wipe` called in KeyGen/Sign |
 | FIPS 140-3 validated | ❌ Not validated |
 
+The archived level-2 reports cover [ML-DSA-44](proof/ml-dsa-44.out)
+(1907 checks), [ML-DSA-65](proof/gnatprove.out) (1909) and
+[ML-DSA-87](proof/ml-dsa-87.out) (1908), including SHA3 1.0.1.
+The status-returning `KeyGen` overload clears both keys when sampling is
+exhausted. Signing clears the signature and verification returns `False`.
+The original three-argument `KeyGen` raises `ML_DSA.Sampling_Error`.
+[Sampling limits and failure handling](SECURITY.md#sampling-limits)
+
 ## Installation
 
 ```toml
 # In your alire.toml
 [[depends-on]]
-ml_dsa_ada = "*"
-
-[[pins]]
-ml_dsa_ada = { path = "../ml_dsa_ada" }
+ml_dsa = "~1.0.0"
 ```
 
 Selecting a parameter set at build time:
 
 ```toml
-[configuration]
-ml_dsa_ada.parameter_set = "ML_DSA_65"   # or ML_DSA_44, ML_DSA_87
+[configuration.values]
+ml_dsa.parameter_set = "ML_DSA_65"   # or ML_DSA_44, ML_DSA_87
 ```
 
 ## Usage
@@ -125,10 +126,13 @@ procedure Demo is
    Sig  : ML_DSA.Byte_Array (0 .. ML_DSA.Sig_Bytes - 1);
    Ok   : Boolean;
 begin
-   ML_DSA.Sign.KeyGen (PK, SK, Seed);
-   ML_DSA.Sign.Sign   (Sig, Ok, Msg, Ctx, Rnd, SK);
+   ML_DSA.Sign.KeyGen (PK, SK, Seed, Ok);
+   if not Ok then
+      return;
+   end if;
+   ML_DSA.Sign.Sign (Sig, Ok, Msg, Ctx, Rnd, SK);
    if Ok and then ML_DSA.Sign.Verify (Sig, Msg, Ctx, PK) then
-      --  Signature valid.
+      null; -- Signature valid.
    end if;
 end Demo;
 ```
@@ -153,13 +157,13 @@ Verifying constant-time:
 bash scripts/ct_disasm_check.sh                 # branchless-codegen audit (x86-64)
 ```
 
-Run `gnatprove -P ml_dsa_ada.gpr --level=1 --prover=z3 --timeout=20`
-for the full type-safety / termination / functional-contract proof
-(~3-5 min on Apple Silicon).
+Run the proof from the test crate, which declares the prover dependency.
 
-To target a different parameter set, edit
-`config/ml_dsa_ada_config.ads` (or use the Alire crate config) and
-rebuild.
+```bash
+alr -n exec -- gnatprove -P ../ml_dsa_ada.gpr --level=2 --prover=z3,cvc5,altergo --timeout=60 --checks-as-errors=on
+```
+
+Select a parameter set in the consuming Alire manifest as shown above.
 
 ## Project layout
 

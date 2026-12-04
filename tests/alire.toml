@@ -11,9 +11,8 @@ project-files = ["test_ml_dsa.gpr"]
 
 [[depends-on]]
 ml_dsa = "*"
-sha3 = "*"
+sha3 = "~1.0.1"
 gnatprove = "^15.1.0"
 
 [[pins]]
 ml_dsa = { path = ".." }
-sha3 = { url = "https://github.com/b-erdem/sha3_ada.git", commit = "dd0b8954860bf488a196f6e2ddc374a3ba9cf6dd" }
