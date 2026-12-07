@@ -1,34 +1,7 @@
+with SHA3.Wipe;
+
 package body ML_DSA.Symmetric is
    pragma SPARK_Mode (On);
-
-   --  Helper: copy ML_DSA.Byte_Array into SHA3.Byte_Array element-by-element
-   --  (the two types are structurally identical but Ada distinguishes them).
-   function To_SHA3 (A : Byte_Array) return SHA3.Byte_Array
-     with Post => To_SHA3'Result'First = A'First
-                  and then To_SHA3'Result'Last = A'Last
-   is
-      R : SHA3.Byte_Array (A'Range) := [others => 0];
-   begin
-      for I in A'Range loop
-         pragma Loop_Invariant
-           (for all J in A'First .. I - 1 => R (J) = SHA3.U8 (A (J)));
-         R (I) := SHA3.U8 (A (I));
-      end loop;
-      return R;
-   end To_SHA3;
-
-   procedure From_SHA3 (Src : SHA3.Byte_Array; Dst : out Byte_Array)
-     with Pre  => Src'First = Dst'First
-                  and then Src'Last = Dst'Last
-   is
-   begin
-      Dst := [others => 0];
-      for I in Dst'Range loop
-         pragma Loop_Invariant
-           (for all J in Dst'First .. I - 1 => Dst (J) = U8 (Src (J)));
-         Dst (I) := U8 (Src (I));
-      end loop;
-   end From_SHA3;
 
    ----------------------------------------------------------------------
    --  One-shot SHAKE
@@ -38,20 +11,16 @@ package body ML_DSA.Symmetric is
      (Data   : Byte_Array;
       Result : out Byte_Array)
    is
-      S_Result : SHA3.Byte_Array (Result'Range);
    begin
-      SHA3.SHAKE256 (To_SHA3 (Data), S_Result);
-      From_SHA3 (S_Result, Result);
+      SHA3.SHAKE256 (SHA3.Byte_Array (Data), SHA3.Byte_Array (Result));
    end SHAKE256;
 
    procedure SHAKE128
      (Data   : Byte_Array;
       Result : out Byte_Array)
    is
-      S_Result : SHA3.Byte_Array (Result'Range);
    begin
-      SHA3.SHAKE128 (To_SHA3 (Data), S_Result);
-      From_SHA3 (S_Result, Result);
+      SHA3.SHAKE128 (SHA3.Byte_Array (Data), SHA3.Byte_Array (Result));
    end SHAKE128;
 
    ----------------------------------------------------------------------
@@ -75,16 +44,15 @@ package body ML_DSA.Symmetric is
       Data (33) := SHA3.U8 (Nonce_Hi);
       SHA3.Init (S, SHA3.SHAKE128_Rate, SHA3.SHAKE_Domain);
       SHA3.Absorb (S, Data);
+      SHA3.Wipe.Wipe_Byte_Array (Data);
    end XOF128_Init_Absorb;
 
    procedure XOF128_Squeeze
      (S      : in out SHA3.Sponge_State;
       Result : out Byte_Array)
    is
-      S_Result : SHA3.Byte_Array (Result'Range);
    begin
-      SHA3.Squeeze (S, S_Result);
-      From_SHA3 (S_Result, Result);
+      SHA3.Squeeze (S, SHA3.Byte_Array (Result));
    end XOF128_Squeeze;
 
    procedure XOF256_Init_Absorb
@@ -104,16 +72,15 @@ package body ML_DSA.Symmetric is
       Data (65) := SHA3.U8 (Nonce_Hi);
       SHA3.Init (S, SHA3.SHAKE256_Rate, SHA3.SHAKE_Domain);
       SHA3.Absorb (S, Data);
+      SHA3.Wipe.Wipe_Byte_Array (Data);
    end XOF256_Init_Absorb;
 
    procedure XOF256_Squeeze
      (S      : in out SHA3.Sponge_State;
       Result : out Byte_Array)
    is
-      S_Result : SHA3.Byte_Array (Result'Range);
    begin
-      SHA3.Squeeze (S, S_Result);
-      From_SHA3 (S_Result, Result);
+      SHA3.Squeeze (S, SHA3.Byte_Array (Result));
    end XOF256_Squeeze;
 
    ----------------------------------------------------------------------
@@ -130,17 +97,15 @@ package body ML_DSA.Symmetric is
       Data : Byte_Array)
    is
    begin
-      SHA3.Absorb (S, To_SHA3 (Data));
+      SHA3.Absorb (S, SHA3.Byte_Array (Data));
    end SHAKE256_Absorb;
 
    procedure SHAKE256_Squeeze
      (S      : in out SHA3.Sponge_State;
       Result : out Byte_Array)
    is
-      S_Result : SHA3.Byte_Array (Result'Range);
    begin
-      SHA3.Squeeze (S, S_Result);
-      From_SHA3 (S_Result, Result);
+      SHA3.Squeeze (S, SHA3.Byte_Array (Result));
    end SHAKE256_Squeeze;
 
 end ML_DSA.Symmetric;

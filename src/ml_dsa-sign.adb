@@ -1,4 +1,6 @@
 with SHA3;
+with SHA3.Wipe;
+with ML_DSA.Limits;
 with ML_DSA.NTT;
 with ML_DSA.Packing;
 with ML_DSA.PolyVec;
@@ -10,16 +12,11 @@ with ML_DSA.Wipe;
 package body ML_DSA.Sign is
    pragma SPARK_Mode (On);
 
-   --  Maximum signing attempts before giving up. Per-attempt rejection
-   --  probability is empirically ~2-4%; failing all 1000 attempts has
-   --  probability < 2^{-8000}.
-   Max_Sign_Retries : constant := 1000;
-
    ----------------------------------------------------------------------
    --  Helpers: matrix expansion and per-row sampling lifts.
    ----------------------------------------------------------------------
 
-   procedure Expand_Matrix (A : out Poly_Matrix_KL; Rho : Byte_Array_32)
+   procedure Expand_Matrix (A : out Poly_Matrix_KL; Rho : Byte_Array_32; Ok : out Boolean)
      with Post => (for all I in 0 .. ML_DSA_K - 1 =>
                      (for all J in 0 .. ML_DSA_L - 1 =>
                         (for all M in 0 .. N - 1 =>
@@ -46,14 +43,19 @@ package body ML_DSA.Sign is
                     A (I) (JJ) (M) in 0 .. Q - 1));
             --  Domain separation: nonce = (i << 8) | j.
             Nonce := U16 (I) * 256 + U16 (J);
-            Sampling.Poly_Uniform (A (I) (J), Rho, Nonce);
+            Sampling.Poly_Uniform (A (I) (J), Rho, Nonce, Ok);
+            if not Ok then
+               Wipe.Wipe_Poly_Matrix_KL (A);
+               return;
+            end if;
          end loop;
       end loop;
+      Ok := True;
    end Expand_Matrix;
 
    procedure Expand_S1
      (S1       : out Poly_Vector_L;
-      Rho_Prime : Byte_Array_64)
+      Rho_Prime : Byte_Array_64; Ok : out Boolean)
      with Post => (for all I in 0 .. ML_DSA_L - 1 =>
                      (for all J in 0 .. N - 1 =>
                         S1 (I) (J) in -ML_DSA_Eta .. ML_DSA_Eta))
@@ -65,13 +67,18 @@ package body ML_DSA.Sign is
            (for all II in 0 .. I - 1 =>
               (for all J in 0 .. N - 1 =>
                  S1 (II) (J) in -ML_DSA_Eta .. ML_DSA_Eta));
-         Sampling.Poly_Uniform_Eta (S1 (I), Rho_Prime, U16 (I));
+         Sampling.Poly_Uniform_Eta (S1 (I), Rho_Prime, U16 (I), Ok);
+         if not Ok then
+            Wipe.Wipe_Poly_Vector_L (S1);
+            return;
+         end if;
       end loop;
+      Ok := True;
    end Expand_S1;
 
    procedure Expand_S2
      (S2       : out Poly_Vector_K;
-      Rho_Prime : Byte_Array_64)
+      Rho_Prime : Byte_Array_64; Ok : out Boolean)
      with Post => (for all I in 0 .. ML_DSA_K - 1 =>
                      (for all J in 0 .. N - 1 =>
                         S2 (I) (J) in -ML_DSA_Eta .. ML_DSA_Eta))
@@ -83,8 +90,13 @@ package body ML_DSA.Sign is
            (for all II in 0 .. I - 1 =>
               (for all J in 0 .. N - 1 =>
                  S2 (II) (J) in -ML_DSA_Eta .. ML_DSA_Eta));
-         Sampling.Poly_Uniform_Eta (S2 (I), Rho_Prime, U16 (ML_DSA_L) + U16 (I));
+         Sampling.Poly_Uniform_Eta (S2 (I), Rho_Prime, U16 (ML_DSA_L) + U16 (I), Ok);
+         if not Ok then
+            Wipe.Wipe_Poly_Vector_K (S2);
+            return;
+         end if;
       end loop;
+      Ok := True;
    end Expand_S2;
 
    procedure Expand_Mask
@@ -194,6 +206,20 @@ package body ML_DSA.Sign is
       SK   : out Byte_Array;
       Seed : Byte_Array_32)
    is
+      Ok : Boolean;
+   begin
+      KeyGen (PK, SK, Seed, Ok);
+      if not Ok then
+         raise Sampling_Error with "ML-DSA sampling limit exhausted";
+      end if;
+   end KeyGen;
+
+   procedure KeyGen
+     (PK   : out Byte_Array;
+      SK   : out Byte_Array;
+      Seed : Byte_Array_32;
+      Ok   : out Boolean)
+   is
       Seed_Buf : Byte_Array (0 .. 33) := [others => 0];
       Hash_Out : Byte_Array (0 .. 127) := [others => 0];  -- 32 + 64 + 32
       Rho      : Byte_Array_32 := [others => 0];
@@ -220,12 +246,20 @@ package body ML_DSA.Sign is
       Rho_Prime := Byte_Array_64 (Hash_Out (32 .. 95));
       Key       := Byte_Array_32 (Hash_Out (96 .. 127));
 
-      --  Expand A from rho.
-      Expand_Matrix (A, Rho);
-
-      --  Sample s1 and s2 from rhoprime.
-      Expand_S1 (S1, Rho_Prime);
-      Expand_S2 (S2, Rho_Prime);
+      Expand_Matrix (A, Rho, Ok);
+      if Ok then
+         Expand_S1 (S1, Rho_Prime, Ok);
+      end if;
+      if Ok then
+         Expand_S2 (S2, Rho_Prime, Ok);
+      end if;
+      if not Ok then
+         PK := [others => 0];
+         SK := [others => 0];
+         Wipe.Wipe_Byte_Array (Rho);
+         Wipe.Wipe_Poly_Matrix_KL (A);
+         goto KeyGen_Cleanup;
+      end if;
 
       --  Compute t = A * NTT(s1) + s2.
       S1_Hat := S1;
@@ -252,6 +286,7 @@ package body ML_DSA.Sign is
       --  Pack secret key = rho || key || tr || s1 || s2 || t0.
       Packing.Pack_SK (SK, Rho, Key, Tr, S1, S2, T0);
 
+      <<KeyGen_Cleanup>>
       --  Zeroise locals derived from the secret seed. Public values
       --  (rho, t1, A — derived from rho) need not be wiped.
       pragma Warnings (Off, """*"" is set by ""*"" but not used after the call");
@@ -305,6 +340,7 @@ package body ML_DSA.Sign is
       CT0       : Poly_Vector_K := [others => [others => 0]];
       Hint_Cnt  : Natural := 0;
       Nonce     : U16 := 0;
+      Sampled  : Boolean;
       Accepted  : Boolean := False;
       Retries   : Natural := 0;
    begin
@@ -332,16 +368,19 @@ package body ML_DSA.Sign is
       Symmetric.SHAKE256_Squeeze (State, Rho_PP);
 
       --  4. Expand matrix A and transform secret-vector polynomials to NTT.
-      Expand_Matrix (A, Rho);
+      Expand_Matrix (A, Rho, Sampled);
+      if not Sampled then
+         goto Sign_Cleanup;
+      end if;
       PolyVec.PolyVecL_NTT (S1);
       PolyVec.PolyVecK_NTT (S2);
       PolyVec.PolyVecK_NTT (T0);
 
       --  5. Rejection-sampling loop (bounded).
-      while not Accepted and then Retries < Max_Sign_Retries loop
+      while not Accepted and then Retries < Limits.Sign_Attempts loop
          pragma Loop_Variant (Increases => Retries);
          pragma Loop_Invariant (not Accepted);
-         pragma Loop_Invariant (Retries < Max_Sign_Retries);
+         pragma Loop_Invariant (Retries < Limits.Sign_Attempts);
 
          --  5a. Sample masking vector y.
          Expand_Mask (Y, Rho_PP, Nonce);
@@ -364,7 +403,8 @@ package body ML_DSA.Sign is
          Symmetric.SHAKE256_Squeeze (State, C_Tilde);
 
          --  5d. Sample challenge c, transform to NTT.
-         Sampling.Poly_Challenge (Cp, C_Tilde);
+         Sampling.Poly_Challenge (Cp, C_Tilde, Sampled);
+         exit when not Sampled;
          Cp_Hat := Cp;
          NTT.NTT (Cp_Hat);
 
@@ -415,21 +455,28 @@ package body ML_DSA.Sign is
          null;
       end loop;
 
-      if not Accepted then
-         --  Highly unlikely: rejection probability per attempt ~2-4%,
-         --  failing 1000 attempts has prob < 2^{-8000}.
-         return;
+      if Accepted then
+         Packing.Pack_Sig (Sig, C_Tilde, Z, H, Hint_Cnt);
+         Ok := True;
       end if;
 
-      --  6. Pack the signature.
-      Packing.Pack_Sig (Sig, C_Tilde, Z, H, Hint_Cnt);
-      Ok := True;
-
+      <<Sign_Cleanup>>
+      if not Ok then
+         Wipe.Wipe_Poly_Matrix_KL (A);
+         Wipe.Wipe_Byte_Array (Rho);
+         Wipe.Wipe_Byte_Array (Tr);
+         Wipe.Wipe_Byte_Array (Pre_Hdr);
+      end if;
       --  Zeroise locals derived from the secret key (s1, s2, t0,
       --  key) and from the per-signature randomness (rho_pp, mu, y).
-      --  C_Tilde, Z, H are public (they live in Sig). PK is public.
       pragma Warnings (Off, """*"" is set by ""*"" but not used after the call");
       pragma Warnings (Off, "statement has no effect");
+      SHA3.Wipe.Wipe_Sponge_State (State);
+      Wipe.Wipe_Byte_Array (C_Tilde);
+      Wipe.Wipe_Byte_Array (W1_Buf);
+      Wipe.Wipe_Poly_Vector_L (Z);
+      Wipe.Wipe_Poly_Vector_K (W1);
+      Wipe.Wipe_Poly_Vector_K (H);
       Wipe.Wipe_Byte_Array (Key);
       Wipe.Wipe_Byte_Array (Mu);
       Wipe.Wipe_Byte_Array (Rho_PP);
@@ -487,6 +534,7 @@ package body ML_DSA.Sign is
       C_Tilde2 : Byte_Array (0 .. C_Tilde_Bytes - 1) := [others => 0];
       Z        : Poly_Vector_L := [others => [others => 0]];
       H        : Poly_Vector_K := [others => [others => 0]];
+      Sampled  : Boolean;
       Sig_Ok   : Boolean := False;
       A        : Poly_Matrix_KL := [others => [others => [others => 0]]];
       Cp       : Polynomial := [others => 0];
@@ -523,12 +571,28 @@ package body ML_DSA.Sign is
       Symmetric.SHAKE256_Squeeze (State, Mu);
 
       --  4. Sample challenge c from c_tilde, NTT it.
-      Sampling.Poly_Challenge (Cp, C_Tilde);
+      Sampling.Poly_Challenge (Cp, C_Tilde, Sampled);
+      if Sampled then
+         Expand_Matrix (A, Rho, Sampled);
+      end if;
+      if not Sampled then
+         Wipe.Wipe_Poly_Matrix_KL (A);
+         Wipe.Wipe_Polynomial (Cp);
+         Wipe.Wipe_Poly_Vector_L (Z);
+         Wipe.Wipe_Poly_Vector_K (H);
+         Wipe.Wipe_Poly_Vector_K (T1);
+         Wipe.Wipe_Byte_Array (C_Tilde);
+         Wipe.Wipe_Byte_Array (Rho);
+         Wipe.Wipe_Byte_Array (Tr);
+         Wipe.Wipe_Byte_Array (Mu);
+         Wipe.Wipe_Byte_Array (Pre_Hdr);
+         SHA3.Wipe.Wipe_Sponge_State (State);
+         return False;
+      end if;
       Cp_Hat := Cp;
       NTT.NTT (Cp_Hat);
 
       --  5. Reconstruct w1 = UseHint(A*z - c*2^D*t1, h).
-      Expand_Matrix (A, Rho);
       PolyVec.PolyVecL_NTT (Z);
       PolyVec.PolyVec_Matrix_Pointwise_Montgomery (W1_Recon, A, Z);
 

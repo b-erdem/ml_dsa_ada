@@ -22,8 +22,7 @@ The 8-layer Cooley-Tukey NTT, Montgomery reduction, Power2Round /
 Decompose / MakeHint / UseHint rounding primitives, and bounded
 rejection-sampling loops for signing are all SPARK-checked. The
 signing rejection loop is bounded (Max_Retries = 1000) for proof
-termination; rejection probability per attempt is empirically ~2-4%,
-so the bound is reached only with negligible probability.
+termination. This exceeds the minimum bound of 814 in FIPS 204 Appendix C.
 
 Built on sha3_ada for SHA-3/SHAKE. No heap allocation, pragma Pure,
 suitable for embedded and safety-critical systems. FIPS 140-3
@@ -37,7 +36,4 @@ parameter_set = { type = "Enum", values = ["ML_DSA_44", "ML_DSA_65", "ML_DSA_87"
 
 [[depends-on]]
 gnat = ">=14.2.1"
-sha3 = "~1.0"
-
-[[pins]]
-sha3 = { url = "https://github.com/b-erdem/sha3_ada.git", commit = "dd0b8954860bf488a196f6e2ddc374a3ba9cf6dd" }
+sha3 = "~1.0.1"

@@ -1,5 +1,22 @@
 # Security Policy & Threat Model
 
+## Sampling limits
+
+The uniform and eta samplers allow 256 SHAKE blocks each. The sparse
+challenge sampler allows 65,536 draws per position. A successful draw
+on the final permitted attempt contributes its coefficient. On exhaustion
+the sampler clears its polynomial, stream buffer and sponge state. The
+checked overload returns `Ok = False`. The original overload raises
+`ML_DSA.Sampling_Error`. [FIPS 204 Appendix C](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf#page=62)
+
+Use `KeyGen (PK, SK, Seed, Ok)` to receive cleared keys on failure. The
+three-argument overload raises the same exception as the legacy samplers.
+Discard output parameters after an exception. `Sign` and
+`Sign_With_Self_Verify` clear the signature and return `Ok = False`.
+`Verify` returns `False`. These paths also clean up the working arrays.
+The test-only library substitutes smaller budgets to exercise each exit
+with the production sampling and signing code. [Boundary tests](tests/boundary)
+
 ## Reporting Vulnerabilities
 
 Report security issues privately via GitHub Security Advisories or email
@@ -24,31 +41,17 @@ trusted.
 
 ### What SPARK proves
 
-**0 unproved, 0 pragma Assume across all three parameter sets** at SPARK
-level 1 with the z3 prover:
+GNATprove ran at level 2 with Z3, CVC5 and Alt-Ergo. All three builds
+finished with zero justified checks, unproved checks and `pragma Assume`
+statements in the library.
 
-| Parameter set | Total VCs | Unproved |
+| Parameter set | Checks | Unproved |
 |---|---|---|
-| ML-DSA-44 | 1880 | 0 |
-| ML-DSA-65 (default) | 1882 | 0 |
-| ML-DSA-87 | 1881 | 0 |
+| ML-DSA-44 | 1907 | 0 |
+| ML-DSA-65 (default) | 1909 | 0 |
+| ML-DSA-87 | 1908 | 0 |
 
-The small VC count differences come from parameter-set-specific
-case branches that fold to compile-time constants.
-
-| Module | VCs | Unproved |
-|---|---|---|
-| `ML_DSA.Reduce` | ~25 | 0 |
-| `ML_DSA.Rounding` | ~120 | 0 |
-| `ML_DSA.Poly` | ~140 | 0 |
-| `ML_DSA.NTT` (forward, InvNTT, Pointwise, Butterfly) | ~250 | 0 |
-| `ML_DSA.PolyVec` | ~280 | 0 |
-| `ML_DSA.Symmetric` | ~30 | 0 |
-| `ML_DSA.Sampling` | ~80 | 0 |
-| `ML_DSA.Packing` | ~620 | 0 |
-| `ML_DSA.Wipe` | ~25 | 0 |
-| `ML_DSA.Sign` (KeyGen, Sign, Sign_With_Self_Verify, Verify) | ~315 | 0 |
-| **Total** | **1882** | **0** |
+[Proof reports by parameter set](proof)
 
 Coverage: type safety (range, overflow, index, division-by-zero),
 loop termination, flow analysis (initialisation), `Always_Terminates`
@@ -59,8 +62,7 @@ The 8-layer forward NTT, the InvNTT-with-Mont-finalisation,
 Power2Round, Decompose (both γ₂ variants, FIPS 204 Algorithm 36
 direct form), MakeHint, UseHint, the rejection-sampling
 `Poly_Challenge`/`Poly_Uniform_Eta`/etc., and the bounded
-rejection-loop in Sign (`Max_Sign_Retries = 1000`, per-attempt
-rejection probability ~2-4 %, failure probability < 2^-8000) are
+rejection-loop in Sign (`Limits.Sign_Attempts = 1000`) are
 all verified.
 
 ### What's verified empirically
@@ -152,16 +154,8 @@ source.
 
 ## Memory hygiene
 
-[`ML_DSA.Wipe`](src/ml_dsa-wipe.ads) provides `Wipe_Byte_Array`,
-`Wipe_Polynomial`, `Wipe_Poly_Vector_K/L`, and `Wipe_Poly_Matrix_KL`
-procedures with `Inline => False` so the compiler cannot prove the
-zeroising stores dead. `KeyGen` and `Sign` call these on every
-secret-touching local before returning:
-- KeyGen: `Seed_Buf`, `Hash_Out`, `Rho_Prime`, `Key`, `S1`, `S1_Hat`,
-  `S2`, `T0`.
-- Sign: `Key`, `Mu`, `Rho_PP`, `S1`, `S2`, `T0`, `Y`, `W`, `W0`,
-  `CS2`, `CT0`, `Cp`, `Cp_Hat`.
-
-If you build with whole-program LTO, add `-fno-builtin-memset` or
-call `explicit_bzero(3)` instead, since LTO can see across the
-`Inline => False` boundary.
+The Ada code clears named key material, sampling buffers and live working
+arrays on a bounded failure. The wipe routines are separate subprograms
+with zero-output postconditions. Qualification for a particular compiler,
+optimization level and target requires inspecting the resulting machine
+code, including any compiler-generated copies. [Wipe contracts](src/ml_dsa-wipe.ads)

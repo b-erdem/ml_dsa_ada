@@ -67,7 +67,17 @@ package ML_DSA.Sampling is
       Seed  : Byte_Array_32;
       Nonce : U16)
      with Always_Terminates => True,
+          Exceptional_Cases => (Sampling_Error => True),
           Post => (for all I in 0 .. N - 1 => R (I) in 0 .. Q - 1);
+
+   procedure Poly_Uniform
+     (R     : out Polynomial;
+      Seed  : Byte_Array_32;
+      Nonce : U16;
+      Ok    : out Boolean)
+     with Always_Terminates => True,
+          Post => (for all I in 0 .. N - 1 => R (I) in 0 .. Q - 1)
+               and then (if not Ok then (for all V of R => V = 0));
 
    ----------------------------------------------------------------------
    --  poly_uniform_eta: sample one polynomial with coefficients in
@@ -78,8 +88,19 @@ package ML_DSA.Sampling is
       Seed  : Byte_Array_64;
       Nonce : U16)
      with Always_Terminates => True,
+          Exceptional_Cases => (Sampling_Error => True),
           Post => (for all I in 0 .. N - 1 =>
                      R (I) in -ML_DSA_Eta .. ML_DSA_Eta);
+
+   procedure Poly_Uniform_Eta
+     (R     : out Polynomial;
+      Seed  : Byte_Array_64;
+      Nonce : U16;
+      Ok    : out Boolean)
+     with Always_Terminates => True,
+          Post => (for all I in 0 .. N - 1 =>
+                     R (I) in -ML_DSA_Eta .. ML_DSA_Eta)
+               and then (if not Ok then (for all V of R => V = 0));
 
    ----------------------------------------------------------------------
    --  poly_uniform_gamma1: sample one polynomial with coefficients in
@@ -102,8 +123,19 @@ package ML_DSA.Sampling is
      (R    : out Polynomial;
       Seed : Byte_Array)
      with Always_Terminates => True,
+          Exceptional_Cases => (Sampling_Error => True),
           Pre  => Seed'First = 0
                   and then Seed'Length = C_Tilde_Bytes,
           Post => (for all I in 0 .. N - 1 => R (I) in -1 .. 1);
+
+   procedure Poly_Challenge
+     (R    : out Polynomial;
+      Seed : Byte_Array;
+      Ok    : out Boolean)
+     with Always_Terminates => True,
+          Pre  => Seed'First = 0
+                  and then Seed'Length = C_Tilde_Bytes,
+          Post => (for all I in 0 .. N - 1 => R (I) in -1 .. 1)
+               and then (if not Ok then (for all V of R => V = 0));
 
 end ML_DSA.Sampling;

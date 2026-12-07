@@ -1,0 +1,15 @@
+library project Bounded extends "../../ml_dsa_ada.gpr" is
+   type Test_Mode is ("normal", "last", "short", "matrix", "eta", "challenge", "sign");
+   Mode : Test_Mode := external ("BOUNDARY", "normal");
+   case Mode is
+      when "normal" => for Source_Dirs use ();
+      when others   => for Source_Dirs use ("limits");
+   end case;
+   for Object_Dir use "obj/" & Mode & "/lib";
+   for Library_Dir use "lib/" & Mode;
+   for Library_Name use "boundary_ml_dsa";
+   package Compiler is
+      for Switches ("Ada") use
+        ML_DSA_Ada.Compiler'Switches ("Ada") & ("-gnateDMode=" & Mode);
+   end Compiler;
+end Bounded;

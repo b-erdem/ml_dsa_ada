@@ -1,5 +1,8 @@
 with Interfaces;
 with SHA3;
+with SHA3.Wipe;
+with ML_DSA.Limits;
+with ML_DSA.Wipe;
 with ML_DSA.Symmetric;
 
 package body ML_DSA.Sampling is
@@ -131,6 +134,20 @@ package body ML_DSA.Sampling is
       Seed  : Byte_Array_32;
       Nonce : U16)
    is
+      Ok : Boolean;
+   begin
+      Poly_Uniform (R, Seed, Nonce, Ok);
+      if not Ok then
+         raise Sampling_Error with "ML-DSA sampling limit exhausted";
+      end if;
+   end Poly_Uniform;
+
+   procedure Poly_Uniform
+     (R     : out Polynomial;
+      Seed  : Byte_Array_32;
+      Nonce : U16;
+      Ok    : out Boolean)
+   is
       State    : SHA3.Sponge_State;
       Buf      : Byte_Array (0 .. Symmetric.XOF128_Rate - 1) := [others => 0];
       Idx      : Natural;
@@ -141,11 +158,7 @@ package body ML_DSA.Sampling is
       Symmetric.XOF128_Init_Absorb (State, Seed, Nonce_Hi, Nonce_Lo);
       Idx := 0;
 
-      --  Bound the loop to keep static stack analysis tractable. With
-      --  168 bytes/block (rate) and ~5/16 rejection rate, expected
-      --  blocks for 256 accepts is ~5.5; the 256-block cap caters for
-      --  pathological seeds with failure prob < 2^-1024.
-      for Block in 1 .. 256 loop
+      for Block in 1 .. Limits.Uniform_Blocks loop
          pragma Loop_Invariant (Idx <= N);
          pragma Loop_Invariant (State.Byte_Pos < State.Rate);
          pragma Loop_Invariant (State.Rate < SHA3.State_Bytes);
@@ -158,6 +171,12 @@ package body ML_DSA.Sampling is
          Symmetric.XOF128_Squeeze (State, Buf);
          RejUniform (Buf, Buf'Length, R, Idx);
       end loop;
+      Ok := Idx = N;
+      SHA3.Wipe.Wipe_Sponge_State (State);
+      Wipe.Wipe_Byte_Array (Buf);
+      if not Ok then
+         Wipe.Wipe_Polynomial (R);
+      end if;
    end Poly_Uniform;
 
    ----------------------------------------------------------------------
@@ -167,6 +186,20 @@ package body ML_DSA.Sampling is
      (R     : out Polynomial;
       Seed  : Byte_Array_64;
       Nonce : U16)
+   is
+      Ok : Boolean;
+   begin
+      Poly_Uniform_Eta (R, Seed, Nonce, Ok);
+      if not Ok then
+         raise Sampling_Error with "ML-DSA sampling limit exhausted";
+      end if;
+   end Poly_Uniform_Eta;
+
+   procedure Poly_Uniform_Eta
+     (R     : out Polynomial;
+      Seed  : Byte_Array_64;
+      Nonce : U16;
+      Ok    : out Boolean)
    is
       State    : SHA3.Sponge_State;
       Buf      : Byte_Array (0 .. Symmetric.XOF256_Rate - 1) := [others => 0];
@@ -178,7 +211,7 @@ package body ML_DSA.Sampling is
       Symmetric.XOF256_Init_Absorb (State, Seed, Nonce_Hi, Nonce_Lo);
       Idx := 0;
 
-      for Block in 1 .. 256 loop
+      for Block in 1 .. Limits.Eta_Blocks loop
          pragma Loop_Invariant (Idx <= N);
          pragma Loop_Invariant (State.Byte_Pos < State.Rate);
          pragma Loop_Invariant (State.Rate < SHA3.State_Bytes);
@@ -191,6 +224,12 @@ package body ML_DSA.Sampling is
          Symmetric.XOF256_Squeeze (State, Buf);
          RejEta (Buf, Buf'Length, R, Idx);
       end loop;
+      Ok := Idx = N;
+      SHA3.Wipe.Wipe_Sponge_State (State);
+      Wipe.Wipe_Byte_Array (Buf);
+      if not Ok then
+         Wipe.Wipe_Polynomial (R);
+      end if;
    end Poly_Uniform_Eta;
 
    ----------------------------------------------------------------------
@@ -304,6 +343,9 @@ package body ML_DSA.Sampling is
       end if;
 
       Polyz_Unpack (R, Buf);
+      Wipe.Wipe_Byte_Array (Buf);
+      Wipe.Wipe_Byte_Array (Block_Buf);
+      SHA3.Wipe.Wipe_Sponge_State (State);
    end Poly_Uniform_Gamma1;
 
    ----------------------------------------------------------------------
@@ -312,6 +354,19 @@ package body ML_DSA.Sampling is
    procedure Poly_Challenge
      (R    : out Polynomial;
       Seed : Byte_Array)
+   is
+      Ok : Boolean;
+   begin
+      Poly_Challenge (R, Seed, Ok);
+      if not Ok then
+         raise Sampling_Error with "ML-DSA sampling limit exhausted";
+      end if;
+   end Poly_Challenge;
+
+   procedure Poly_Challenge
+     (R    : out Polynomial;
+      Seed : Byte_Array;
+      Ok    : out Boolean)
    is
       State : SHA3.Sponge_State;
       Buf   : Byte_Array (0 .. Symmetric.XOF256_Rate - 1) := [others => 0];
@@ -331,11 +386,12 @@ package body ML_DSA.Sampling is
          Signs := Signs or Interfaces.Shift_Left (U64 (Buf (I)), 8 * I);
       end loop;
       Pos := 8;
+      Ok := True;
 
       --  Fisher-Yates-like loop: for i in [N-Tau, N-1], pick random b
       --  in [0, i] (rejecting bytes > i), set R(i) := R(b) and
       --  R(b) := ±1 (sign comes from Signs LSB, then Signs >>= 1).
-      --  The inner rejection loop is bounded by Max_Reject_Attempts;
+      --  The inner rejection loop is bounded by Limits.Challenge_Draws;
       --  empirically termination occurs within a handful of bytes
       --  (rejection probability decays as i grows from N-Tau to N-1).
       for I in N - ML_DSA_Tau .. N - 1 loop
@@ -346,7 +402,7 @@ package body ML_DSA.Sampling is
          pragma Loop_Invariant (Pos <= Symmetric.XOF256_Rate);
 
          B := I + 1;
-         for Attempts in 1 .. 65536 loop
+         for Attempts in 1 .. Limits.Challenge_Draws loop
             pragma Loop_Invariant (State.Byte_Pos < State.Rate);
             pragma Loop_Invariant (State.Rate < SHA3.State_Bytes);
             pragma Loop_Invariant (Pos <= Symmetric.XOF256_Rate);
@@ -359,16 +415,22 @@ package body ML_DSA.Sampling is
             Pos := Pos + 1;
             exit when B <= I;
          end loop;
-         --  Defensive: if Attempts exhausted without finding b <= I
-         --  (probability ~ 0 in practice), use a deterministic fallback.
          if B > I then
-            B := I;
+            Ok := False;
+            exit;
          end if;
 
          R (I) := R (B);
          R (B) := 1 - 2 * I32 (Signs and 1);
          Signs := Interfaces.Shift_Right (Signs, 1);
       end loop;
+      Signs := 0;
+      pragma Inspection_Point (Signs);
+      SHA3.Wipe.Wipe_Sponge_State (State);
+      Wipe.Wipe_Byte_Array (Buf);
+      if not Ok then
+         Wipe.Wipe_Polynomial (R);
+      end if;
    end Poly_Challenge;
 
 end ML_DSA.Sampling;
