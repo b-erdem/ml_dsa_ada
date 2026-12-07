@@ -29,6 +29,7 @@ Disclosure SLA: acknowledgement within 7 days, fix or mitigation within
 
 | Version | Supported |
 |---|---|
+| 1.1.x | ✅ |
 | 0.1.x | ✅ |
 
 ## Threat Model

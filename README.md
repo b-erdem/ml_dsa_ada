@@ -99,7 +99,7 @@ The original three-argument `KeyGen` raises `ML_DSA.Sampling_Error`.
 ```toml
 # In your alire.toml
 [[depends-on]]
-ml_dsa = "~1.0.0"
+ml_dsa = "~1.1.0"
 ```
 
 Selecting a parameter set at build time:
